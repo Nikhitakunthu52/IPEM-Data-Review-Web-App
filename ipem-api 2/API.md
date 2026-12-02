@@ -34,6 +34,8 @@ Interactive docs are at http://localhost:8000/docs. Every endpoint except `/heal
 | GET | `/limits` | Green / yellow / red limits for each measurement (from `limits.json`) |
 | GET | `/devices` | List of devices: `[{ "id", "name", "mac" }]` |
 | POST | `/devices` | Add a device. Body: `{ "name": "EMU bench 1", "mac": "10:20:ba:51:dd:84" }` |
+| GET | `/devices/status` | Every device at once: online or offline, last reading time, voltage/current/temperature and their zones. Used by the device list and alerts |
+| PATCH | `/devices/{id}` | Rename a device. Body: `{ "name": "Room 214 - Bench 3" }` |
 | DELETE | `/devices/{id}` | Remove a device |
 | GET | `/devices/{id}/latest` | Most recent reading (nine metrics), its zone colours and units |
 | GET | `/devices/{id}/history?range=1d` | Averaged readings (nine metrics) for a chart, plus units. `range` is how far back the chart goes |
@@ -59,6 +61,17 @@ Raw data arrives at about 15 samples per second, so each point is an average ove
 | `30d` | 2 h | 360 |
 
 `window` can be one of `1s`, `5s`, `10s`, `30s`, `1m`, `2m`, `5m`, `15m`, `30m`, `1h`, `2h`, `6h`. A range and window that would give more than 2000 points return `400`.
+
+### Device status
+
+`/devices/status` answers for every device with 3 InfluxDB queries in total (one each for voltage, current and temperature, grouped by MAC address), instead of one request per device. A device that sent nothing in the last 5 minutes comes back as `"online": false`.
+
+```json
+[{ "id": "dev-02", "online": true, "time": "2026-12-02T15:00:03Z",
+   "values": { "voltage": 123.1, "current": 0.0, "temperature": 44.9 },
+   "zones": { "voltage": "red", "current": "green", "temperature": "green" } },
+ { "id": "dev-01", "online": false, "time": null, "values": {}, "zones": {} }]
+```
 
 ### Adding a device
 

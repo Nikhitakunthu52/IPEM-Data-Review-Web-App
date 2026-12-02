@@ -4,6 +4,10 @@ import { api } from "./api";
 import DeviceList from "./components/DeviceList";
 import DeviceDetail from "./components/DeviceDetail";
 import ZoneAlerts from "./components/ZoneAlerts";
+import { useFavorites } from "./hooks";
+
+// How often every device's status (dot colour, alerts) is refreshed.
+const STATUS_EVERY_MS = 60_000;
 
 const MODE_LABEL = { mock: "MOCK DATA", demo: "DEMO DATA", influx: "LIVE DATA" };
 
@@ -20,6 +24,9 @@ export default function App() {
   const [deviceId, setDeviceId] = useState(deviceFromUrl);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [statuses, setStatuses] = useState({});
+  const [statusLoaded, setStatusLoaded] = useState(false);
+  const [favorites, toggleFavorite] = useFavorites();
 
   function reloadDevices() {
     api.devices().then(setDevices).catch((err) => setError(err.message));
@@ -38,6 +45,30 @@ export default function App() {
       .finally(() => !signal.aborted && setLoading(false));
     return () => controller.abort();
   }, []);
+
+  // One request for every device's status, once a minute. Feeds the coloured
+  // dots on the device list and the yellow/red alerts.
+  useEffect(() => {
+    if (loading || error) return undefined;
+    let cancelled = false;
+    const load = () =>
+      api
+        .status()
+        .then((list) => {
+          if (cancelled) return;
+          setStatuses(Object.fromEntries(list.map((s) => [s.id, s])));
+          setStatusLoaded(true);
+        })
+        .catch(() => {
+          /* keep the last known status; the list shows "Checking…" until one arrives */
+        });
+    load();
+    const timer = setInterval(load, STATUS_EVERY_MS);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [loading, error, devices]);
 
   useEffect(() => {
     const onPop = () => setDeviceId(deviceFromUrl());
@@ -65,13 +96,22 @@ export default function App() {
         </p>
       )}
 
-      {!loading && !error && <ZoneAlerts devices={devices} limits={limits} onOpen={openDevice} />}
+      {!loading && !error && <ZoneAlerts devices={devices} statuses={statuses} limits={limits} onOpen={openDevice} />}
 
       {loading && <p role="status">Loading…</p>}
       {error && <p className="error" role="alert">{error}</p>}
 
       {!loading && !error && !deviceId && (
-        <DeviceList devices={devices} onOpen={openDevice} onChanged={reloadDevices} />
+        <DeviceList
+          devices={devices}
+          statuses={statuses}
+          statusLoaded={statusLoaded}
+          limits={limits}
+          favorites={favorites}
+          onToggleFavorite={toggleFavorite}
+          onOpen={openDevice}
+          onChanged={reloadDevices}
+        />
       )}
 
       {!loading && !error && deviceId && !device && (
@@ -82,7 +122,16 @@ export default function App() {
       )}
 
       {!loading && !error && device && (
-        <DeviceDetail key={device.id} device={device} limits={limits} onBack={() => openDevice(null)} />
+        <DeviceDetail
+          key={device.id}
+          device={device}
+          limits={limits}
+          status={statuses[device.id]}
+          favorite={favorites.includes(device.id)}
+          onToggleFavorite={toggleFavorite}
+          onRenamed={reloadDevices}
+          onBack={() => openDevice(null)}
+        />
       )}
     </main>
   );

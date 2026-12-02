@@ -25,7 +25,7 @@ app = FastAPI(title="IPEM Lab Data API", version="0.3.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=os.getenv("CORS_ORIGINS", "http://localhost:5173").split(","),
-    allow_methods=["GET", "POST", "DELETE"],
+    allow_methods=["GET", "POST", "PATCH", "DELETE"],
     allow_headers=["*"],
 )
 
@@ -55,6 +55,10 @@ def with_zones(reading: dict) -> dict:
 class NewDevice(BaseModel):
     name: str = Field(..., min_length=1, max_length=60, examples=["Test bench 3"])
     mac: str = Field(..., examples=["AA:BB:CC:DD:EE:03"])
+
+
+class DeviceUpdate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=60, examples=["Room 214 - Bench 3"])
 
 
 @app.get("/health")
@@ -88,6 +92,37 @@ def add_device(body: NewDevice):
         devices.append(device)
         data.save_devices(devices)
     return device
+
+
+@app.get("/devices/status", dependencies=[Depends(require_key)])
+def devices_status():
+    """Status of every device at once, for the device list and alerts:
+    online or offline, last reading time, voltage/current/temperature and their zones."""
+    devices = data.load_devices()
+    latest_by_mac = source.status_all(devices)
+    out = []
+    for d in devices:
+        reading = latest_by_mac.get(d["mac"])
+        if reading is None:
+            out.append({"id": d["id"], "online": False, "time": None, "values": {}, "zones": {}})
+            continue
+        values = {k: reading.get(k) for k in data.STATUS_METRICS}
+        zones = with_zones(values)["zones"]
+        out.append({"id": d["id"], "online": True, "time": reading["time"], "values": values, "zones": zones})
+    return out
+
+
+@app.patch("/devices/{device_id}", dependencies=[Depends(require_key)])
+def rename_device(device_id: str, body: DeviceUpdate):
+    """Give a device a friendlier name, e.g. 'Room 214 - Bench 3'."""
+    with data._devices_lock:
+        devices = data.load_devices()
+        for d in devices:
+            if d["id"] == device_id:
+                d["name"] = body.name.strip()
+                data.save_devices(devices)
+                return d
+    raise HTTPException(status_code=404, detail=f"Unknown device '{device_id}'")
 
 
 @app.delete("/devices/{device_id}", status_code=204, dependencies=[Depends(require_key)])

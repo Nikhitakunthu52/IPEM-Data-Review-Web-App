@@ -109,7 +109,21 @@ function reading(device, ms) {
         Math.sin(seconds / 300),
       2,
     ),
+    thd: round(20 + seed + 2 * Math.sin(seconds / 41), 3),
+    power: round(100 + 10 * seed + 5 * Math.sin(seconds / 23), 3),
+    apparent_power: round(120 + 10 * seed + 5 * Math.sin(seconds / 29), 3),
+    reactive_power: round(-60 - 5 * seed + 3 * Math.sin(seconds / 31), 3),
+    power_factor: round(46 + seed + Math.sin(seconds / 37), 3),
+    energy: round(13000 + seed * 100 + (seconds % 86400) / 10, 3),
   };
+}
+
+function zonesFor(values) {
+  return Object.fromEntries(
+    Object.keys(limits)
+      .filter((key) => key in values)
+      .map((key) => [key, zone(values[key], limits[key])]),
+  );
 }
 
 function find(id) {
@@ -154,6 +168,27 @@ export const demoApi = {
 
     writeDevices([...list, device]);
     return later(device);
+  },
+
+  renameDevice: async (id, name) => {
+    find(id);
+    const next = devices().map((device) =>
+      device.id === id ? { ...device, name: name.trim() } : device,
+    );
+    writeDevices(next);
+    return later(next.find((device) => device.id === id));
+  },
+
+  // Every device is online in the demo.
+  status: async () => {
+    const now = Date.now();
+    return later(
+      devices().map((device) => {
+        const r = reading(device, now);
+        const values = { voltage: r.voltage, current: r.current, temperature: r.temperature };
+        return { id: device.id, online: true, time: r.time, values, zones: zonesFor(values) };
+      }),
+    );
   },
 
   deleteDevice: async (id) => {

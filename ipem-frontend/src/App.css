@@ -144,7 +144,7 @@ button:disabled {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));
   gap: 20px;
 }
 
@@ -171,9 +171,9 @@ button:disabled {
   color: var(--muted);
 }
 
-.device-card span {
+.device-card .device-cta {
   display: block;
-  margin-top: 24px;
+  margin-top: 16px;
   color: var(--accent);
   font-weight: 600;
 }
@@ -423,4 +423,304 @@ button:disabled {
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+/* ---------------------------------------------------------------------- */
+/* Device list: search, filters, status dots, favorites                    */
+/* ---------------------------------------------------------------------- */
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.list-toolbar {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.search-box input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.chip {
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.chip-on {
+  border-color: var(--accent);
+  background: rgba(192, 132, 252, 0.15);
+  color: var(--text);
+}
+
+.chip-count {
+  margin-left: 4px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--muted);
+}
+
+.status-dot {
+  display: inline-block;
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status-dot.state-green { background: var(--green); }
+.status-dot.state-yellow { background: var(--yellow); }
+.status-dot.state-red { background: var(--red); box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.25); }
+.status-dot.state-offline { background: #4b5563; }
+.status-dot.state-unknown { background: transparent; border: 2px solid var(--border); box-sizing: border-box; }
+
+/* The whole card opens the device; the star stays clickable on top. */
+.device-card {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+.device-card.state-red { border-color: rgba(248, 113, 113, 0.55); }
+.device-card.state-yellow { border-color: rgba(251, 191, 36, 0.45); }
+
+.device-card-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.device-card h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 17px;
+}
+
+.device-open {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.device-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+}
+
+.device-open:hover {
+  background: none;
+}
+
+.device-card p {
+  margin: 0;
+}
+
+.device-meta {
+  font-size: 13px;
+}
+
+.device-state {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.text-green { color: var(--green) !important; }
+.text-yellow { color: var(--yellow) !important; }
+.text-red { color: var(--red) !important; }
+.text-offline,
+.text-unknown { color: var(--muted) !important; }
+
+.device-updated {
+  font-size: 12px;
+}
+
+.star {
+  position: relative;
+  z-index: 1;
+  padding: 2px 8px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+.star:hover {
+  background: none;
+  color: var(--yellow);
+}
+
+.star-on {
+  color: var(--yellow);
+}
+
+/* ---------------------------------------------------------------------- */
+/* Device page: title, rename, offline, more measurements, tooltips         */
+/* ---------------------------------------------------------------------- */
+
+.detail-title {
+  min-width: 0;
+}
+
+.title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.title-row h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-button {
+  padding: 4px 10px;
+  font-size: 13px;
+  color: var(--accent);
+}
+
+.rename-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rename-form input {
+  flex: 1 1 220px;
+  min-width: 0;
+  font-size: 18px;
+}
+
+.offline-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+}
+
+.extra-metrics {
+  margin-top: 20px;
+}
+
+.small-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.extra-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.extra-metric {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--card);
+}
+
+.extra-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.extra-value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Tooltips open above their card, as wide as the card, so they never run off
+   the screen on a phone. Hidden ones take no space. */
+.metric-card,
+.extra-grid {
+  position: relative;
+}
+
+.info-tip {
+  display: inline-flex;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+
+.info-tip-button {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  cursor: help;
+}
+
+.info-tip-text {
+  display: none;
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  z-index: 20;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0f1015;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  pointer-events: none;
+}
+
+.info-tip:hover .info-tip-text,
+.info-tip:focus-within .info-tip-text {
+  display: block;
 }

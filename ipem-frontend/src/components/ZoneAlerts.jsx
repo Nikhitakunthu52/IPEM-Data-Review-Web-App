@@ -1,16 +1,14 @@
 import { useEffect, useRef, useState } from "react";
-import { api } from "../api";
 import { zoneChanges } from "../zoneChanges";
 import "./ZoneAlerts.css";
 
 // Browser notifications when a device's reading moves into yellow or red.
 //
 // While the site is open in any tab (also in the background), every device's
-// latest reading is checked once a minute. A notification is shown only when a
+// status is checked once a minute (App loads it from /devices/status). A notification is shown only when a
 // measurement's zone CHANGES into yellow or red, so a reading that stays red
 // does not alert again on every check. Closing the site stops the checks.
 
-const CHECK_EVERY_MS = 60_000;
 const STORAGE_KEY = "ipem-zone-alerts";
 const ZONE_WORDS = { yellow: "Caution", red: "Out of range" };
 
@@ -67,7 +65,7 @@ function summarize(found, limits) {
     .map((f) => `${f.zone === "red" ? "🔴" : "🟡"} ${f.device.name}: ${limits?.[f.metric]?.label ?? f.metric}`);
   if (found.length > 4) lines.push(`…and ${found.length - 4} more`);
   const n = new Notification(
-    red.length ? `🔴 ${red.length} reading${red.length > 1 ? "s" : ""} out of range` : `🟡 ${found.length} reading${found.length > 1 ? "s" : ""} need attention`,
+    red.length ? `🔴 ${red.length} reading${red.length > 1 ? "s" : ""} out of range` : `🟡 ${found.length} reading${found.length > 1 ? "s need" : " needs"} attention`,
     { body: lines.join("\n"), tag: "zone-summary", requireInteraction: red.length > 0 },
   );
   n.onclick = () => {
@@ -76,7 +74,7 @@ function summarize(found, limits) {
   };
 }
 
-export default function ZoneAlerts({ devices, limits, onOpen }) {
+export default function ZoneAlerts({ devices, statuses, limits, onOpen }) {
   const [permission, setPermission] = useState(supported ? Notification.permission : "unsupported");
   const [wanted, setWanted] = useState(savedChoice);
   const lastZones = useRef({}); // deviceId -> { metric: zone }
@@ -91,39 +89,27 @@ export default function ZoneAlerts({ devices, limits, onOpen }) {
     limitsRef.current = limits;
   });
 
+  // Check whenever a new status arrives (App refreshes it once a minute).
   useEffect(() => {
-    if (!on || devices.length === 0) return undefined;
-    let cancelled = false;
-
-    async function check() {
-      const results = await Promise.allSettled(devices.map((d) => api.latest(d.id)));
-      if (cancelled) return;
-      const found = [];
-      results.forEach((result, i) => {
-        if (result.status !== "fulfilled") return; // device offline: skip quietly
-        const device = devices[i];
-        const reading = result.value;
-        for (const change of zoneChanges(lastZones.current[device.id], reading.zones)) {
-          found.push({ device, reading, ...change });
-        }
-        lastZones.current[device.id] = reading.zones ?? {};
-      });
-      if (firstCheck.current) {
-        // On page load / turning alerts on: one summary instead of a burst.
-        firstCheck.current = false;
-        if (found.length) summarize(found, limitsRef.current);
-        return;
+    if (!on) return;
+    const found = [];
+    for (const device of devices) {
+      const status = statuses[device.id];
+      if (!status?.online) continue; // offline: skip quietly
+      for (const change of zoneChanges(lastZones.current[device.id], status.zones)) {
+        found.push({ device, reading: status.values, ...change });
       }
-      for (const f of found) notify(f.device, f.reading, f.metric, f.zone, limitsRef.current, openRef.current);
+      lastZones.current[device.id] = status.zones ?? {};
     }
-
-    check();
-    const timer = setInterval(check, CHECK_EVERY_MS);
-    return () => {
-      cancelled = true;
-      clearInterval(timer);
-    };
-  }, [on, devices]);
+    if (Object.keys(statuses).length === 0) return; // nothing loaded yet
+    if (firstCheck.current) {
+      // On page load / turning alerts on: one summary instead of a burst.
+      firstCheck.current = false;
+      if (found.length) summarize(found, limitsRef.current);
+      return;
+    }
+    for (const f of found) notify(f.device, f.reading, f.metric, f.zone, limitsRef.current, openRef.current);
+  }, [on, devices, statuses]);
 
   async function turnOn() {
     const result = permission === "granted" ? "granted" : await Notification.requestPermission();
