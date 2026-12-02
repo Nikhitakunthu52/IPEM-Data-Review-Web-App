@@ -46,6 +46,9 @@ const realApi = {
   limits: (signal) => request("/limits", { signal }),
   devices: (signal) => request("/devices", { signal }),
   addDevice: (name, mac) => request("/devices", { method: "POST", body: { name, mac } }),
+  renameDevice: (id, name) =>
+    request(`/devices/${encodeURIComponent(id)}`, { method: "PATCH", body: { name } }),
+  status: (signal) => request("/devices/status", { signal }),
   deleteDevice: (id) => request(`/devices/${encodeURIComponent(id)}`, { method: "DELETE" }),
   latest: (id, signal) => request(`/devices/${encodeURIComponent(id)}/latest`, { signal }),
   history: (id, range, signal) =>

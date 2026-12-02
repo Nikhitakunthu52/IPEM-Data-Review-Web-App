@@ -8,10 +8,21 @@ import {
 } from "../settings";
 import MetricCard from "./MetricCard";
 import HistoryChart from "./HistoryChart";
+import InfoTip from "./InfoTip";
+import StatusDot from "./StatusDot";
+import { EXTRA_METRICS, GLOSSARY, STATE_TEXT, deviceKind, overallState, timeAgo } from "../deviceInfo";
+import { useNow } from "../hooks";
 
 const STALE_AFTER_MS = 60_000;
 
-export default function DeviceDetail({ device, limits, onBack }) {
+const NO_DATA_MESSAGE = "No data from this device";
+
+export default function DeviceDetail({ device, limits, status, favorite, onToggleFavorite, onRenamed, onBack }) {
+  const now = useNow(5000);
+  const [renaming, setRenaming] = useState(false);
+  const [newName, setNewName] = useState(device.name);
+  const [renameError, setRenameError] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [reading, setReading] = useState(null);
   const [history, setHistory] = useState(null);
 
@@ -123,6 +134,33 @@ export default function DeviceDetail({ device, limits, onBack }) {
     reading &&
     fetchedAt - new Date(reading.time).getTime() > STALE_AFTER_MS;
 
+  // "No data in the last 5 minutes" is not an error: the device is offline.
+  const offline = Boolean(error && error.startsWith(NO_DATA_MESSAGE)) || status?.online === false;
+  const otherError = error && !error.startsWith(NO_DATA_MESSAGE) ? error : "";
+  const state = offline ? "offline" : reading ? overallState({ online: true, zones: reading.zones }) : overallState(status);
+  const kind = deviceKind(device.mac);
+  const extras = reading ? EXTRA_METRICS.filter((m) => reading[m.key] !== undefined) : [];
+
+  async function saveName(event) {
+    event.preventDefault();
+    const name = newName.trim();
+    if (!name) {
+      setRenameError("Enter a name.");
+      return;
+    }
+    setSavingName(true);
+    setRenameError("");
+    try {
+      await api.renameDevice(device.id, name);
+      setRenaming(false);
+      onRenamed();
+    } catch (err) {
+      setRenameError(err.message);
+    } finally {
+      setSavingName(false);
+    }
+  }
+
   const overheating =
     reading?.zones?.temperature === "red" &&
     limits?.temperature?.overheat_alert;
@@ -135,10 +173,50 @@ export default function DeviceDetail({ device, limits, onBack }) {
   return (
     <>
       <header className="page-header">
-        <div>
-          <h1>{device.name}</h1>
+        <div className="detail-title">
+          {renaming ? (
+            <form className="rename-form" onSubmit={saveName}>
+              <label className="visually-hidden" htmlFor="rename-input">Device name</label>
+              <input
+                id="rename-input"
+                value={newName}
+                onChange={(event) => setNewName(event.target.value)}
+                maxLength={60}
+                autoFocus
+              />
+              <button type="submit" disabled={savingName}>{savingName ? "Saving…" : "Save"}</button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRenaming(false);
+                  setNewName(device.name);
+                  setRenameError("");
+                }}
+              >
+                Cancel
+              </button>
+            </form>
+          ) : (
+            <div className="title-row">
+              <StatusDot state={state} />
+              <h1>{device.name}</h1>
+              <button
+                type="button"
+                className={`star ${favorite ? "star-on" : ""}`}
+                aria-pressed={favorite}
+                aria-label={favorite ? "Remove from favorites" : "Add to favorites"}
+                onClick={() => onToggleFavorite(device.id)}
+              >
+                {favorite ? "★" : "☆"}
+              </button>
+              <button type="button" className="link-button" onClick={() => setRenaming(true)}>
+                Rename
+              </button>
+            </div>
+          )}
+          {renameError && <p className="error" role="alert">{renameError}</p>}
           <p className="muted">
-            Device ID: {device.id} · MAC: {device.mac}
+            {kind.label} · MAC {device.mac} · ID {device.id}
           </p>
         </div>
 
@@ -180,16 +258,24 @@ export default function DeviceDetail({ device, limits, onBack }) {
         </p>
       )}
 
-      {error && (
+      {offline && (
+        <p className="offline-note" role="status">
+          <StatusDot state="offline" /> {STATE_TEXT.offline}: this device hasn’t sent data in the last 5 minutes.
+          {reading && ` Showing its last reading from ${timeAgo(reading.time, now)}.`}
+        </p>
+      )}
+
+      {otherError && (
         <p className="error" role="alert">
-          {error}
+          {otherError}
         </p>
       )}
 
       {reading && (
         <>
           <p className="timestamp">
-            Last reading: {new Date(reading.time).toLocaleString()}
+            Last reading: {new Date(reading.time).toLocaleString()}{" "}
+            <span className="muted">({timeAgo(reading.time, now)})</span>
             {stale && (
               <span className="stale-badge">
                 No new data for over a minute
@@ -208,6 +294,29 @@ export default function DeviceDetail({ device, limits, onBack }) {
               />
             ))}
           </section>
+
+          {extras.length > 0 && (
+            <section className="extra-metrics" aria-label="More measurements">
+              <h2 className="section-title small-title">More measurements</h2>
+              <div className="extra-grid">
+                {extras.map((m) => {
+                  const value = reading[m.key];
+                  const unit = reading.units?.[m.key] ?? "";
+                  return (
+                    <div key={m.key} className="extra-metric">
+                      <span className="extra-label">
+                        {m.label}
+                        <InfoTip label={m.label} text={GLOSSARY[m.key]} />
+                      </span>
+                      <span className="extra-value">
+                        {value == null ? "No data" : `${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
         </>
       )}
 

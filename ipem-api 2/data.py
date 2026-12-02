@@ -152,6 +152,12 @@ def zone(value, limit: dict):
     return "green"
 
 
+# The measurements used for a device's overall status (the coloured dot on the
+# device list and the yellow/red alerts). Each has a zone in limits.json.
+STATUS_METRICS = ("voltage", "current", "temperature")
+ONLINE_WINDOW = "5m"  # a device that sent nothing in this long counts as offline
+
+
 def _iso(t: datetime) -> str:
     return t.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
 
@@ -179,6 +185,11 @@ class MockSource:
 
     def latest(self, device):
         return self._reading(device, datetime.now(timezone.utc))
+
+    def status_all(self, devices):
+        now = datetime.now(timezone.utc)
+        return {d["mac"]: {k: v for k, v in self._reading(d, now).items() if k in STATUS_METRICS + ("time",)}
+                for d in devices}
 
     def history(self, device, range_: str, window: str):
         end = datetime.now(timezone.utc)
@@ -285,6 +296,52 @@ class InfluxSource:
         if not times:
             return None
         return {"time": max(times), **reading}
+
+    # ---- status of every device at once --------------------------------------
+    def status_all(self, devices):
+        """Latest voltage, current and temperature for every device in one go:
+        one query per metric across all devices (GROUP BY the MAC tag) instead
+        of one request per device. Devices with nothing in the last 5 minutes
+        are left out (= offline).
+
+        Each query has a single last() so InfluxDB returns the point's real time.
+        """
+        wanted = {d["mac"] for d in devices if MAC_RE.match(d["mac"])}
+
+        def run(name):
+            m = METRICS[name]
+            skip = "".join(f' AND "{m["field"]}" != {v}' for v in _no_data(name))
+            q = (f'SELECT last("{m["field"]}") FROM "{m["measurement"]}" '
+                 f'WHERE time > now() - {ONLINE_WINDOW}{skip} GROUP BY "{self.mac_tag}"')
+            db_result = self.requests.get(
+                self.url, params={"db": m["db"], "q": q},
+                auth=self.auth, verify=self.verify, timeout=30,
+            )
+            db_result.raise_for_status()
+            result = db_result.json()["results"][0]
+            if "error" in result:
+                raise RuntimeError(result["error"])
+            out = {}
+            for s in result.get("series", []):
+                mac = s.get("tags", {}).get(self.mac_tag)
+                if mac in wanted and s["values"]:
+                    time_, value = s["values"][0][0], s["values"][0][1]
+                    out[mac] = (time_, self._convert(name, value))
+            return name, out
+
+        status = {}
+        with ThreadPoolExecutor(max_workers=len(STATUS_METRICS)) as pool:
+            for future in [pool.submit(run, n) for n in STATUS_METRICS]:
+                try:
+                    name, per_mac = future.result()
+                except Exception as exc:  # noqa: BLE001
+                    log.warning("status query failed: %s", exc)
+                    continue
+                for mac, (time_, value) in per_mac.items():
+                    entry = status.setdefault(mac, {"time": time_, **{n: None for n in STATUS_METRICS}})
+                    entry[name] = value
+                    entry["time"] = max(entry["time"], time_)
+        return status
 
     # ---- history -----------------------------------------------------------
     def history(self, device, range_: str, window: str):
