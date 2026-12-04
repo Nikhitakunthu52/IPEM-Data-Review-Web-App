@@ -16,10 +16,14 @@ body {
   font-family: Arial, sans-serif;
 }
 
+/* The page uses the full width of any screen, from phones to large monitors.
+   Cards and charts reflow to fit; only the side gutters scale. */
 .dashboard {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 40px 24px;
+  box-sizing: border-box;
+  width: 100%;
+  padding-block: clamp(20px, 3vw, 40px);
+  padding-left: max(clamp(16px, 3vw, 48px), env(safe-area-inset-left, 0px));
+  padding-right: max(clamp(16px, 3vw, 48px), env(safe-area-inset-right, 0px));
 }
 
 .page-header {
@@ -352,8 +356,10 @@ button:disabled {
   padding: 0;
 }
 
+/* Taller chart on taller screens. */
 .chart-area {
   position: relative;
+  height: clamp(280px, 46vh, 720px);
 }
 
 .chart-empty {
@@ -647,7 +653,7 @@ button:disabled {
 
 .extra-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
   gap: 10px;
 }
 
@@ -723,4 +729,44 @@ button:disabled {
 .info-tip:hover .info-tip-text,
 .info-tip:focus-within .info-tip-text {
   display: block;
+}
+
+/* ---------------------------------------------------------------------- */
+/* Device page layout: stacked on phones, tablets and laptops; readings and */
+/* chart side by side on large monitors.                                    */
+/* ---------------------------------------------------------------------- */
+
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 20px;
+}
+
+.detail-layout {
+  display: grid;
+  gap: 8px 32px;
+  align-items: start;
+}
+
+.detail-readings,
+.detail-history {
+  min-width: 0;
+}
+
+@media (min-width: 1440px) {
+  .detail-layout {
+    grid-template-columns: minmax(440px, 1fr) minmax(0, 1.6fr);
+  }
+
+  .detail-history > .section-head {
+    margin-top: 0;
+  }
+
+  .detail-readings .extra-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .chart-area {
+    height: clamp(360px, 58vh, 820px);
+  }
 }

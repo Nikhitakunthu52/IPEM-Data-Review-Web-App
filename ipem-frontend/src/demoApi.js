@@ -3,6 +3,7 @@
 import limits from "../../ipem-api 2/limits.json";
 import startingDevices from "../../ipem-api 2/devices.json";
 import { rangeToSeconds } from "./settings";
+import { METRIC_DECIMALS, METRIC_UNITS } from "./deviceInfo";
 
 const STORAGE_KEY = "ipem-demo-devices";
 
@@ -92,8 +93,8 @@ function reading(device, ms) {
   return {
     time: new Date(ms).toISOString(),
     voltage: round(
-      110 +
-        4 * Math.sin(seconds / 3600 + seed) +
+      121 +
+        5 * Math.sin(seconds / 3600 + seed) +
         1.5 * Math.sin(seconds / 40),
       2,
     ),
@@ -109,12 +110,13 @@ function reading(device, ms) {
         Math.sin(seconds / 300),
       2,
     ),
-    thd: round(20 + seed + 2 * Math.sin(seconds / 41), 3),
-    power: round(100 + 10 * seed + 5 * Math.sin(seconds / 23), 3),
-    apparent_power: round(120 + 10 * seed + 5 * Math.sin(seconds / 29), 3),
-    reactive_power: round(-60 - 5 * seed + 3 * Math.sin(seconds / 31), 3),
-    power_factor: round(46 + seed + Math.sin(seconds / 37), 3),
-    energy: round(13000 + seed * 100 + (seconds % 86400) / 10, 3),
+    // Display units, roughly what the lab's EMUs report (see METRIC_UNITS).
+    thd: round(2.5 + 0.3 * seed + 0.4 * Math.sin(seconds / 41), 2),
+    power: round(80 + 10 * seed + 5 * Math.sin(seconds / 23), 2),
+    apparent_power: round(110 + 10 * seed + 5 * Math.sin(seconds / 29), 2),
+    reactive_power: round(-60 - 5 * seed + 3 * Math.sin(seconds / 31), 2),
+    power_factor: round(0.72 + 0.02 * seed + 0.01 * Math.sin(seconds / 37), 3),
+    energy: round(13000 + seed * 100 + (seconds % 86400) / 36, 1),
   };
 }
 
@@ -212,6 +214,8 @@ export const demoApi = {
       device_id: id,
       ...currentReading,
       zones,
+      units: METRIC_UNITS,
+      decimals: METRIC_DECIMALS,
     });
   },
 
@@ -268,6 +272,8 @@ export const demoApi = {
       range,
       window,
       points,
+      units: METRIC_UNITS,
+      decimals: METRIC_DECIMALS,
     });
   },
 };

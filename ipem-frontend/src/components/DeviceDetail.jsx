@@ -10,7 +10,7 @@ import MetricCard from "./MetricCard";
 import HistoryChart from "./HistoryChart";
 import InfoTip from "./InfoTip";
 import StatusDot from "./StatusDot";
-import { EXTRA_METRICS, GLOSSARY, STATE_TEXT, deviceKind, overallState, timeAgo } from "../deviceInfo";
+import { EXTRA_METRICS, GLOSSARY, STATE_TEXT, formatValue, overallState, timeAgo } from "../deviceInfo";
 import { useNow } from "../hooks";
 
 const STALE_AFTER_MS = 60_000;
@@ -138,7 +138,6 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
   const offline = Boolean(error && error.startsWith(NO_DATA_MESSAGE)) || status?.online === false;
   const otherError = error && !error.startsWith(NO_DATA_MESSAGE) ? error : "";
   const state = offline ? "offline" : reading ? overallState({ online: true, zones: reading.zones }) : overallState(status);
-  const kind = deviceKind(device.mac);
   const extras = reading ? EXTRA_METRICS.filter((m) => reading[m.key] !== undefined) : [];
 
   async function saveName(event) {
@@ -216,7 +215,7 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
           )}
           {renameError && <p className="error" role="alert">{renameError}</p>}
           <p className="muted">
-            {kind.label} · MAC {device.mac} · ID {device.id}
+            MAC {device.mac} · ID {device.id}
           </p>
         </div>
 
@@ -271,6 +270,8 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
         </p>
       )}
 
+      <div className="detail-layout">
+      <div className="detail-readings">
       {reading && (
         <>
           <p className="timestamp">
@@ -283,7 +284,7 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
             )}
           </p>
 
-          <section className="grid" aria-label="Latest measurements">
+          <section className="metric-grid" aria-label="Latest measurements">
             {["voltage", "current", "temperature"].map((key) => (
               <MetricCard
                 key={key}
@@ -291,6 +292,8 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
                 value={reading[key]}
                 zone={reading.zones?.[key]}
                 limit={limits?.[key]}
+                units={reading.units}
+                decimals={reading.decimals}
               />
             ))}
           </section>
@@ -301,7 +304,6 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
               <div className="extra-grid">
                 {extras.map((m) => {
                   const value = reading[m.key];
-                  const unit = reading.units?.[m.key] ?? "";
                   return (
                     <div key={m.key} className="extra-metric">
                       <span className="extra-label">
@@ -309,7 +311,7 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
                         <InfoTip label={m.label} text={GLOSSARY[m.key]} />
                       </span>
                       <span className="extra-value">
-                        {value == null ? "No data" : `${Number(value).toFixed(2)}${unit ? ` ${unit}` : ""}`}
+                        {formatValue(m.key, value, reading.units, reading.decimals)}
                       </span>
                     </div>
                   );
@@ -320,6 +322,9 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
         </>
       )}
 
+      </div>
+
+      <div className="detail-history">
       <div className="section-head">
         <h2 className="section-title">Measurement history</h2>
 
@@ -404,6 +409,8 @@ export default function DeviceDetail({ device, limits, status, favorite, onToggl
         limits={limits}
         range={range}
       />
+      </div>
+      </div>
     </>
   );
 }

@@ -2,12 +2,12 @@
   "voltage": {
     "label": "Voltage",
     "unit": "V",
-    "nominal": 110,
-    "green_max": 116,
-    "red_above": 121,
-    "red_below": 99,
-    "note": "110 V +/- 10%: red below 99 V or above 121 V. Yellow within 5 V of those limits (99-104 V and 116-121 V), green 104-116 V.",
-    "green_min": 104
+    "nominal": 120,
+    "green_min": 114,
+    "green_max": 126,
+    "red_below": 108,
+    "red_above": 130,
+    "note": "120 V nominal (US outlet). Red above 130 V (set by the lab) or below 108 V (120 V - 10%, to confirm). Green 114-126 V (ANSI C84.1 Range A), yellow in between."
   },
   "current": {
     "label": "Current",

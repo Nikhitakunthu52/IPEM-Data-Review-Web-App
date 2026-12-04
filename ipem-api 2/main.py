@@ -142,7 +142,7 @@ def latest(device_id: str):
     reading = source.latest(device)
     if reading is None:
         raise HTTPException(status_code=404, detail="No data from this device in the last 5 minutes")
-    return {"device_id": device["id"], **with_zones(reading), "units": data.UNITS}
+    return {"device_id": device["id"], **with_zones(reading), "units": data.UNITS, "decimals": data.DECIMALS}
 
 
 @app.get("/devices/{device_id}/history", dependencies=[Depends(require_key)])
@@ -165,5 +165,6 @@ def history(
         "range": range,
         "window": window,
         "units": data.UNITS,
+        "decimals": data.DECIMALS,
         "points": source.history(device, range, window),
     }
