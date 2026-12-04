@@ -79,19 +79,22 @@ The MAC address can be typed as `10:20:BA:51:DD:84`, `10-20-ba-51-dd-84` or `102
 
 ### Metrics
 
-Every reading and history point has the same nine numbers, already scaled to display values, so the frontend never applies divisors. Any value can be `null` when a device did not report it. Responses also carry a `units` object with the same keys. An empty string means the lab dashboards show a plain number for that value.
+Every reading and history point has the same nine numbers, already converted to display units, so the frontend never applies divisors. Any value can be `null` when a device did not report it. Responses also carry `units` and `decimals` objects with the same keys. Conversions follow the lab's units README, copied in [`EMU_UNITS.md`](EMU_UNITS.md).
 
-| Field | Unit | Notes |
-| --- | --- | --- |
-| `voltage` | V | RMS voltage |
-| `current` | A | RMS current |
-| `thd` | none | Voltage THD (`Volt_THD`), the plain number the dashboard shows |
-| `temperature` | °C | |
-| `power` | none | Plain number, as on the SmartPP dashboard |
-| `apparent_power` | none | Plain number, as on the SmartPP dashboard |
-| `reactive_power` | none | Plain number, can be negative |
-| `power_factor` | none | Plain number, as on the SmartPP dashboard. The device sends `-1000` or `1000` when it has no reading (for example when nothing is plugged in); the API returns `null` for those, so the app should show "no data". In history, those readings are left out of the averages |
-| `energy` | none | Cumulative counter. Consumption between two times = later value minus earlier value. History returns the last value in each window |
+| Field | Source | Stored as | Conversion | Unit |
+| --- | --- | --- | --- | --- |
+| `voltage` | `Features_v2.VF_RMS` | V | none | V |
+| `current` | `Features_v2.IF_RMS` | A | none | A |
+| `temperature` | `waveform.temperature` | tenths of °C | ÷ 10 | °C |
+| `power` | `waveform.Power` | mW | ÷ 1000 | W |
+| `apparent_power` | `waveform.Apparent_Power` | mVA | ÷ 1000 | VA |
+| `reactive_power` | `waveform.Reactive_Power` | mvar | ÷ 1000 | var |
+| `power_factor` | `waveform.Power_Factor` | ratio × 1000 | ÷ 1000 | none (0–1) |
+| `thd` | `waveform.Volt_THD` | ratio × 1000 | ÷ 10 | % |
+| `energy` | `waveform.Power_Energy_Acc` | Wh | none | Wh |
+
+- **Power factor:** the EMU sends a raw `-1000` or `1000` when nothing is drawing power. The API returns `null` for those, and leaves them out of history averages. Note that a raw `1000` is also what a perfect power factor of exactly 1.000 would look like, so such readings are hidden too.
+- **Energy** is a running total. Use the later value minus the earlier value for consumption between two times. History returns the last value in each window.
 
 Zones (`zones`) are only returned for measurements that have an entry in `limits.json` (voltage, current, temperature).
 
@@ -122,7 +125,7 @@ Zones (`zones`) are only returned for measurements that have an entry in `limits
 
 | Measurement | Green | Yellow | Red |
 | --- | --- | --- | --- |
-| Voltage (110 V ±10%) | 104–116 V | 99–104 V and 116–121 V | below 99 V or above 121 V |
+| Voltage (120 V nominal) | 114–126 V | 108–114 V and 126–130 V | below 108 V or above 130 V |
 | Current (10 A) | below 9 A | 9–11 A | above 11 A |
 | Temperature | up to 60 °C | 60–70 °C | above 70 °C |
 

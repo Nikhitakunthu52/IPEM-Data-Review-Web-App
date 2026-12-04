@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { api } from "../api";
-import { KIND_FILTERS, deviceKind, overallState, problemText, timeAgo } from "../deviceInfo";
+import { overallState, problemText, timeAgo } from "../deviceInfo";
 import { useNow } from "../hooks";
 import StatusDot from "./StatusDot";
 
@@ -21,7 +21,6 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
           device,
           status,
           state: statusLoaded ? overallState(status) : "unknown",
-          kind: deviceKind(device.mac),
           favorite: favorites.includes(device.id),
         };
       }),
@@ -29,12 +28,11 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
   );
 
   const counts = useMemo(() => {
-    const c = { all: rows.length, attention: 0, offline: 0, favorites: 0, emu: 0, plug: 0, other: 0 };
+    const c = { all: rows.length, attention: 0, offline: 0, favorites: 0 };
     for (const r of rows) {
       if (r.state === "red" || r.state === "yellow") c.attention += 1;
       if (r.state === "offline") c.offline += 1;
       if (r.favorite) c.favorites += 1;
-      c[r.kind.kind] += 1;
     }
     return c;
   }, [rows]);
@@ -44,8 +42,7 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
     { id: "attention", label: "Needs attention" },
     { id: "offline", label: "Offline" },
     { id: "favorites", label: "Favorites" },
-    ...KIND_FILTERS.map((k) => ({ id: k.kind, label: k.label })),
-  ].filter((f) => f.id === "all" || f.id === filter || counts[f.id] > 0);
+  ];
 
   const search = query.trim().toLowerCase();
   const shown = rows
@@ -53,12 +50,11 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
       if (filter === "attention") return r.state === "red" || r.state === "yellow";
       if (filter === "offline") return r.state === "offline";
       if (filter === "favorites") return r.favorite;
-      if (filter !== "all") return r.kind.kind === filter;
       return true;
     })
     .filter((r) => {
       if (!search) return true;
-      const text = `${r.device.name} ${r.device.mac} ${r.device.id} ${r.kind.label}`.toLowerCase();
+      const text = `${r.device.name} ${r.device.mac} ${r.device.id}`.toLowerCase();
       return text.includes(search);
     })
     // Favorites first, then devices that need attention, then the rest in list order.
@@ -99,7 +95,7 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by name or MAC, e.g. d8:90 or plug"
+            placeholder="Search by name or MAC address, e.g. d8:90"
             autoComplete="off"
             spellCheck={false}
           />
@@ -135,7 +131,7 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
             </button>
           </div>
         )}
-        {shown.map(({ device, status, state, kind, favorite }) => {
+        {shown.map(({ device, status, state, favorite }) => {
           const problem = problemText(status, limits);
           return (
             <article key={device.id} className={`device-card state-${state}`}>
@@ -157,7 +153,7 @@ export default function DeviceList({ devices, statuses, statusLoaded, limits, fa
                 </button>
               </div>
               <p className="device-meta">
-                {kind.label} · {device.mac}
+                MAC {device.mac}
               </p>
               <p className={`device-state text-${state}`}>
                 {state === "offline"

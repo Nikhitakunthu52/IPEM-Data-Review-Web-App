@@ -28,8 +28,10 @@ FEATURES_MEASUREMENT = os.getenv("INFLUX_MEASUREMENT", "Features_v2")
 WAVEFORM_DB = os.getenv("INFLUX_WAVEFORM_DB", "waveform")
 
 # API name -> where it lives and how to turn the stored number into the displayed one.
-#   divisor: the "value"/N in the SmartPP and SmartPlug_Features dashboard queries
-#   unit:    "" means the dashboard shows a plain number (Grafana unit "short")
+# Divisors and units follow EMU_UNITS.md (the lab's units README):
+#   divisor:  stored value / divisor = display value
+#   unit:     the fixed engineering unit shown everywhere ("" = unitless ratio)
+#   decimals: how many decimals the website shows
 #   agg:     how history windows combine raw points ("last" for cumulative counters)
 #   no_data: optional raw values the device sends when it has no reading (power factor
 #            sends -1000 or 1000 when nothing is being drawn). They become null in the API
@@ -37,21 +39,29 @@ WAVEFORM_DB = os.getenv("INFLUX_WAVEFORM_DB", "waveform")
 #            measurement, because the filter applies to the whole query.
 METRICS = {
     # Features_v2 is stored in real units already.
+    # VF_RMS / IF_RMS are stored in V and A already.
     "voltage": dict(db=FEATURES_DB, measurement=FEATURES_MEASUREMENT,
-                    field=os.getenv("FIELD_VOLTAGE", "VF_RMS"), divisor=1, unit="V", agg="mean"),
+                    field=os.getenv("FIELD_VOLTAGE", "VF_RMS"), divisor=1, unit="V", decimals=1, agg="mean"),
     "current": dict(db=FEATURES_DB, measurement=FEATURES_MEASUREMENT,
-                    field=os.getenv("FIELD_CURRENT", "IF_RMS"), divisor=1, unit="A", agg="mean"),
+                    field=os.getenv("FIELD_CURRENT", "IF_RMS"), divisor=1, unit="A", decimals=3, agg="mean"),
     # Everything below comes from the waveform database (field "value").
-    "thd": dict(db=WAVEFORM_DB, measurement="Volt_THD", field="value", divisor=1, unit="", agg="mean"),
-    "temperature": dict(db=WAVEFORM_DB, measurement="temperature", field="value", divisor=10, unit="\u00b0C", agg="mean"),
-    "power": dict(db=WAVEFORM_DB, measurement="Power", field="value", divisor=10, unit="", agg="mean"),
-    "apparent_power": dict(db=WAVEFORM_DB, measurement="Apparent_Power", field="value", divisor=10, unit="", agg="mean"),
-    "reactive_power": dict(db=WAVEFORM_DB, measurement="Reactive_Power", field="value", divisor=10, unit="", agg="mean"),
-    "power_factor": dict(db=WAVEFORM_DB, measurement="Power_Factor", field="value", divisor=1, unit="", agg="mean",
+    # Volt_THD: ratio x 1000  -> /10 = percent
+    "thd": dict(db=WAVEFORM_DB, measurement="Volt_THD", field="value", divisor=10, unit="%", decimals=1, agg="mean"),
+    # temperature: tenths of a degree C
+    "temperature": dict(db=WAVEFORM_DB, measurement="temperature", field="value", divisor=10, unit="\u00b0C", decimals=1, agg="mean"),
+    # Power: mW, Apparent_Power: mVA, Reactive_Power: mvar  -> /1000
+    "power": dict(db=WAVEFORM_DB, measurement="Power", field="value", divisor=1000, unit="W", decimals=1, agg="mean"),
+    "apparent_power": dict(db=WAVEFORM_DB, measurement="Apparent_Power", field="value", divisor=1000, unit="VA", decimals=1, agg="mean"),
+    "reactive_power": dict(db=WAVEFORM_DB, measurement="Reactive_Power", field="value", divisor=1000, unit="var", decimals=1, agg="mean"),
+    # Power_Factor: ratio x 1000 -> /1000 = unitless ratio (0.950). Raw -1000/1000 is
+    # what the EMU sends with no load, so it is shown as "no data".
+    "power_factor": dict(db=WAVEFORM_DB, measurement="Power_Factor", field="value", divisor=1000, unit="", decimals=3, agg="mean",
                          no_data=(-1000, 1000)),
-    "energy": dict(db=WAVEFORM_DB, measurement="Power_Energy_Acc", field="value", divisor=1, unit="", agg="last"),
+    # Power_Energy_Acc: Wh, accumulated (no conversion)
+    "energy": dict(db=WAVEFORM_DB, measurement="Power_Energy_Acc", field="value", divisor=1, unit="Wh", decimals=0, agg="last"),
 }
 UNITS = {name: m["unit"] for name, m in METRICS.items()}
+DECIMALS = {name: m["decimals"] for name, m in METRICS.items()}
 
 
 def _no_data(name: str) -> tuple:
@@ -172,15 +182,16 @@ class MockSource:
         # Drifts across green / yellow / red so the zone colours can be tested.
         return {
             "time": _iso(t),
-            "voltage": round(110 + 4 * math.sin(s / 3600 + seed) + 1.5 * math.sin(s / 40), 2),
+            # Values in display units, roughly what the lab's EMUs report.
+            "voltage": round(121 + 5 * math.sin(s / 3600 + seed) + 1.5 * math.sin(s / 40), 2),
             "current": round(9.5 + 1.8 * math.sin(s / 5400 + seed) + 0.3 * math.sin(s / 17), 3),
-            "thd": round(20 + seed + 2 * math.sin(s / 41), 3),
+            "thd": round(2.5 + 0.3 * seed + 0.4 * math.sin(s / 41), 2),
             "temperature": round(50 + 18 * math.sin(s / 7200 + seed) + math.sin(s / 300), 2),
-            "power": round(100 + 10 * seed + 5 * math.sin(s / 23), 3),
-            "apparent_power": round(120 + 10 * seed + 5 * math.sin(s / 29), 3),
-            "reactive_power": round(-60 - 5 * seed + 3 * math.sin(s / 31), 3),
-            "power_factor": round(46 + seed + math.sin(s / 37), 3),
-            "energy": round(13000 + seed * 100 + (s % 86400) / 10, 3),
+            "power": round(80 + 10 * seed + 5 * math.sin(s / 23), 2),
+            "apparent_power": round(110 + 10 * seed + 5 * math.sin(s / 29), 2),
+            "reactive_power": round(-60 - 5 * seed + 3 * math.sin(s / 31), 2),
+            "power_factor": round(0.72 + 0.02 * seed + 0.01 * math.sin(s / 37), 3),
+            "energy": round(13000 + seed * 100 + (s % 86400) / 36, 1),
         }
 
     def latest(self, device):

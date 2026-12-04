@@ -1,22 +1,41 @@
 // Small helpers shared by the device list, device page and alerts.
 import { ZONE_TEXT } from "./settings";
 
-// What kind of device a MAC address belongs to (by manufacturer prefix).
-const KINDS = [
-  { prefix: "10:20:ba", kind: "emu", label: "EMU" },
-  { prefix: "dc:da:0c", kind: "plug", label: "Smart plug" },
-];
+// Display unit and decimals for every measurement, matching the API and the
+// lab's units README (ipem-api 2/EMU_UNITS.md). The API also sends these with
+// every reading; these are the fallback.
+export const METRIC_UNITS = {
+  voltage: "V",
+  current: "A",
+  temperature: "°C",
+  power: "W",
+  apparent_power: "VA",
+  reactive_power: "var",
+  power_factor: "",
+  thd: "%",
+  energy: "Wh",
+};
 
-export function deviceKind(mac = "") {
-  const match = KINDS.find((k) => mac.toLowerCase().startsWith(k.prefix));
-  return match ?? { kind: "other", label: "Other device" };
+export const METRIC_DECIMALS = {
+  voltage: 1,
+  current: 3,
+  temperature: 1,
+  power: 1,
+  apparent_power: 1,
+  reactive_power: 1,
+  power_factor: 3,
+  thd: 1,
+  energy: 0,
+};
+
+// "121.3 V", "0.950", "No data". Pass the reading's own units/decimals when known.
+export function formatValue(metric, value, units, decimals) {
+  if (value == null || Number.isNaN(Number(value))) return "No data";
+  const d = decimals?.[metric] ?? METRIC_DECIMALS[metric] ?? 2;
+  const unit = units?.[metric] ?? METRIC_UNITS[metric] ?? "";
+  const number = Number(value).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d });
+  return unit ? `${number} ${unit}` : number;
 }
-
-export const KIND_FILTERS = [
-  { kind: "emu", label: "EMUs" },
-  { kind: "plug", label: "Smart plugs" },
-  { kind: "other", label: "Other" },
-];
 
 // One overall state per device, for its coloured dot.
 //   unknown: status not loaded yet   offline: nothing in the last 5 minutes
@@ -68,12 +87,12 @@ export const GLOSSARY = {
   voltage: "The electrical pressure at the outlet, in volts. US wall power is normally about 120 V.",
   current: "How much electricity is flowing to whatever is plugged in, in amps. 0 A means nothing is drawing power.",
   temperature: "The temperature measured inside the monitor, in °C. High values can mean the device is overheating.",
-  thd: "Total harmonic distortion: how far the voltage wave is from a clean, smooth wave. Lower means cleaner power.",
-  power: "Real power: the electricity actually being used to do work, like running a motor or charging a battery.",
-  apparent_power: "The total power flowing through the circuit, including power that is not actually used.",
-  reactive_power: "Power that moves back and forth in the circuit without doing useful work, common with motors and chargers.",
-  power_factor: "How much of the total power is actually used. Closer to 100 means the device uses power more efficiently.",
-  energy: "The total energy used so far, counted up over time.",
+  thd: "Voltage total harmonic distortion, in percent: how far the voltage wave is from a clean, smooth wave. Lower means cleaner power.",
+  power: "Active power, in watts (W): the electricity actually being used to do work, like running a motor or charging a battery.",
+  apparent_power: "Apparent power, in volt-amperes (VA): the total power flowing through the circuit, including power that is not actually used.",
+  reactive_power: "Reactive power, in volt-amperes reactive (var): power that moves back and forth without doing useful work, common with motors and chargers.",
+  power_factor: "Active power divided by apparent power, from 0 to 1. Closer to 1 means the device uses power more efficiently.",
+  energy: "Total active energy used so far, in watt-hours (Wh), counted up over time.",
 };
 
 export const EXTRA_METRICS = [
@@ -81,6 +100,6 @@ export const EXTRA_METRICS = [
   { key: "apparent_power", label: "Apparent power" },
   { key: "reactive_power", label: "Reactive power" },
   { key: "power_factor", label: "Power factor" },
-  { key: "thd", label: "THD" },
+  { key: "thd", label: "Voltage THD" },
   { key: "energy", label: "Energy" },
 ];

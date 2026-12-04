@@ -1,10 +1,10 @@
-import { GLOSSARY } from "../deviceInfo";
+import { GLOSSARY, formatValue } from "../deviceInfo";
 import { ZONE_TEXT } from "../settings";
 import InfoTip from "./InfoTip";
 
-export default function MetricCard({ metric, value, zone, limit }) {
+export default function MetricCard({ metric, value, zone, limit, units, decimals }) {
   const label = limit?.label ?? metric[0].toUpperCase() + metric.slice(1);
-  const unit = limit?.unit ?? "";
+  const unit = units?.[metric] ?? limit?.unit ?? "";
 
   return (
     <article className={`metric-card ${zone ? `zone-${zone}` : ""}`}>
@@ -15,7 +15,7 @@ export default function MetricCard({ metric, value, zone, limit }) {
         </h2>
         {zone && <span className={`zone-pill zone-${zone}`}>{ZONE_TEXT[zone]}</span>}
       </div>
-      <p className="metric-value">{value == null ? "No data" : `${value.toFixed(2)} ${unit}`}</p>
+      <p className="metric-value">{formatValue(metric, value, units, decimals)}</p>
       {limit && (
         <p className="metric-limit">
           Normal {limit.nominal} {unit} · red above {limit.red_above} {unit}

@@ -11,6 +11,7 @@ import {
   YAxis,
 } from "recharts";
 import { SERIES, rangeToSeconds } from "../settings";
+import { formatValue } from "../deviceInfo";
 
 // Each measurement gets its own y-axis because the units differ.
 export default function HistoryChart({ history, limits, range }) {
@@ -89,7 +90,7 @@ export default function HistoryChart({ history, limits, range }) {
           </div>
         ) : null}
 
-        <ResponsiveContainer width="100%" height={360}>
+        <ResponsiveContainer width="100%" height="100%">
           <LineChart
             data={points}
             margin={{ top: 16, right: 8, bottom: 8, left: 8 }}
@@ -135,9 +136,7 @@ export default function HistoryChart({ history, limits, range }) {
                   new Date(time).toLocaleString()
                 }
                 formatter={(value, name, item) => [
-                  `${Number(value).toFixed(2)} ${
-                    limits?.[item.dataKey]?.unit ?? ""
-                  }`,
+                  formatValue(item.dataKey, value, history?.units, history?.decimals),
                   name,
                 ]}
                 contentStyle={{
